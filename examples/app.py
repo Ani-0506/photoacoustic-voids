@@ -29,6 +29,7 @@ m = 16; m2 = m * m
 labels = starter.basis_labels(96, m)
 p0, _, tumor_mask, core_mask = starter.phantom(96, contrast=contrast)
 x_true = np.array([p0[labels == k].mean(axis=0) for k in range(m2)])[:, 0]
+tumor_mask, core_mask, _ = starter.truth_on_basis(m)
 
 array = generate_sensor_geometry(geometry_type='arc', arc_deg=arc_deg, n_sensors=n_sensors)
 A, _ = build_forward_operator(array, grid_size=m)
