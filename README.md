@@ -2,6 +2,24 @@
 
 An open-source, system-agnostic Python package for analyzing, diagnosing, and modeling non-negativity-induced void artifacts in photoacoustic tomography (PAT/MSOT) reconstructions and their impact on functional oximetry ($sO_2$).
 
+## Live demo
+
+Try the interactive explorer (no install needed):
+**[Open the PA-Voids Explorer](https://photoacoustic-voids.streamlit.app/)**
+
+Adjust transducer arc, number of elements, noise and contrast to see how
+non-negativity constraints produce exact-zero "void" pixels in NNLS
+reconstructions, with KKT diagnostics.
+
+> **Status:** simulation-only research prototype. It has not been validated
+> on real MSOT data, and results should not be used for clinical or
+> biological conclusions.
+
+Run locally:
+
+    pip install -r requirements.txt
+    streamlit run examples/app.py
+
 ## Core Capabilities
 - **System-Agnostic Geometries:** Configurable sensor layouts (full $360^\circ$ ring, $270^\circ$ standard MSOT, $180^\circ$ hemispherical, limited-view arcs down to $90^\circ$, and linear probes) with arbitrary element density.
 - **Hardware Receiver Modeling:** Front-end analog pre-amplification gain (dB), thermal pre-ADC noise, rail clipping, and ADC bit-depth quantization (10–16 bit).
