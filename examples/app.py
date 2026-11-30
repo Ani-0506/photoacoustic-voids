@@ -16,7 +16,7 @@ import kwave_voids_starter as starter
 st.set_page_config(page_title="PA-Voids Explorer", layout="wide")
 st.title("Photoacoustic Non-Negativity Void Explorer :D")
 st.markdown("Explore how **limited-view geometry**, **sensor sparsity**, and **receiver noise** induce active-constraint void pixels in MSOT.")
-with st.expander("heyy, you're new here? let's tart with the basics", expanded=False):
+with st.expander("heyy, you're new here? let's start with the basics", expanded=False):
     st.markdown("""
 ### 1. What is photoacoustic imaging (MSOT)?
 A short laser pulse hits tissue. Blood absorbs the light, warms up very slightly,
