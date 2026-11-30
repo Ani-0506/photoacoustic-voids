@@ -14,8 +14,67 @@ from pavoids.receiver import apply_receiver_chain
 import kwave_voids_starter as starter
 
 st.set_page_config(page_title="PA-Voids Explorer", layout="wide")
-st.title("🔬 Photoacoustic Non-Negativity Void Explorer")
+st.title("Photoacoustic Non-Negativity Void Explorer :D")
 st.markdown("Explore how **limited-view geometry**, **sensor sparsity**, and **receiver noise** induce active-constraint void pixels in MSOT.")
+with st.expander("heyy, you're new here? let's tart with the basics", expanded=False):
+    st.markdown("""
+### 1. What is photoacoustic imaging (MSOT)?
+A short laser pulse hits tissue. Blood absorbs the light, warms up very slightly,
+and expands, which makes a tiny ultrasound wave. Detectors around the body
+record these sound waves, and a computer **reconstructs** an image of where the
+light was absorbed. Because oxygenated and deoxygenated blood absorb different
+colours of light, images at several wavelengths give an estimate of
+**oxygen saturation (SO₂)**, which is useful in tumours.
+
+### 2. What is reconstruction?
+The detectors record sound, not a picture. Reconstruction is the maths that turns
+the recorded signals back into an image. It is an "inverse problem":
+we know the result (signals) and want to find the cause (absorption map).
+
+### 3. Why can pixels become exactly zero?
+Absorption cannot be negative, so some reconstruction methods force every pixel
+to be ≥ 0. This is called a **non-negativity constraint**.
+When the data are noisy or incomplete, the best-fitting answer for some pixels
+would be *below zero*. The constraint stops them at **exactly 0**.
+These are the **"void" pixels** (black squares in the NNLS panel).
+A void means "the algorithm ran into the wall", not "there is no blood here".
+
+### 4. Why might voids matter for oxygenation?
+SO₂ is calculated from a *ratio* of absorption at different wavelengths.
+If a pixel is forced to 0 at one wavelength, the ratio can be wrong
+or undefined, which can bias the oxygenation estimate.
+""")
+
+with st.expander("Glossary of the terms on this page"):
+    st.markdown("""
+- **Back-projection (BP):** a simple, fast reconstruction. It can give negative values and a noisy, streaky image.
+- **NNLS (non-negative least squares):** a model-based reconstruction that finds the best fit *while forbidding negative values*.
+- **Transducer arc:** how much of a circle around the body the detectors cover. A smaller arc means a "limited view", so some directions are never recorded.
+- **Active elements:** the number of detectors. Fewer detectors means less data.
+- **Noise (%):** random error added to the signals, as a percentage of their typical size.
+- **Core-to-rim contrast:** how different the tumour core's absorption is from the rim. Low contrast makes the core harder to see.
+- **Core:** the central region of the simulated tumour. Your ROI.
+- **Active constraint:** a pixel held at exactly 0 because the non-negativity rule is pushing on it.
+- **KKT conditions:** (Karush–Kuhn–Tucker) a mathematical checklist that a constrained solution must pass to count as truly optimal. In plain terms: *every pixel at zero should be zero because the data wanted it lower, and every other pixel should be at its best-fit value*.
+- **KKT violations:** how many pixels fail that checklist. **0 means the solver did its job correctly.** It does *not* mean the image is right.
+- **Array condition (κ):** a number describing how sensitive the reconstruction is to noise. Large values (hundreds or more) mean small errors in the data can cause big changes in the image.
+""")
+
+with st.expander("🔎 How to read the four numbers and three images"):
+    st.markdown("""
+- **Active Core Voids:** void pixels inside the tumour core, out of all core pixels.
+- **Total Tumor Voids:** void pixels anywhere in the tumour region.
+- **Array Condition (κ):** higher means a less stable setup.
+- **KKT Violations:** should be 0 if the solver converged.
+- **Ground truth:** the true simulated absorption map.
+- **BP:** the simple reconstruction. Look for negative or noisy regions.
+- **NNLS:** the non-negative reconstruction. Black pixels are voids.
+
+**Try this:** set elements to 6 and arc to 90°, then slowly increase them.
+Watch the void count and κ change.
+""")
+
+st.caption("Educational simulation on a small 16×16 grid. Not validated on real MSOT data. Not for clinical use.")
 
 # Sidebar Controls
 st.sidebar.header("Transducer & Physics Parameters")
