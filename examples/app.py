@@ -16,7 +16,12 @@ import kwave_voids_starter as starter
 st.set_page_config(page_title="PA-Voids Explorer", layout="wide")
 import plotly.graph_objects as go
 
-depth = st.sidebar.slider("Tissue depth view (%)", 0, 100, 20, 5)
+# ---------------- Depth / fluence (illustrative) ----------------
+depth = st.sidebar.slider("Imaging depth (% of 3 cm)", 0, 100, 20, 5)
+mu_eff = st.sidebar.slider("Effective attenuation μ_eff (1/cm)", 0.5, 3.0, 1.0, 0.1)
+depth_cm = 3.0 * depth / 100
+fluence = float(np.exp(-mu_eff * depth_cm))
+st.sidebar.caption(f"Depth {depth_cm:.2f} cm → light reaching the plane: {fluence*100:.0f}%")
 
 def blend(c1, c2, t):
     return tuple(int(a + (b - a) * t) for a, b in zip(c1, c2))
@@ -35,8 +40,25 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap');
+    html, body, .stApp, [class*="css"], .stMarkdown, p, li, label, h1, h2, h3, h4, button {
+        font-family: 'STIX Two Text', 'Times New Roman', serif !important;
+    }
+    h1 { font-weight: 600; letter-spacing: 0.2px; }
+    [data-testid="stMetricValue"] { font-family: 'STIX Two Text', serif !important; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# ---------------- Intro ----------------
 st.title("Photoacoustic Non-Negativity Void Explorer :D")
 st.markdown("Explore how **limited-view geometry**, **sensor sparsity**, and **receiver noise** induce active-constraint void pixels in MSOT.")
+
 with st.expander("heyy, you're new here? let's start with the basics", expanded=False):
     st.markdown("""
 ### 1. What is photoacoustic imaging (MSOT)?
@@ -77,6 +99,8 @@ with st.expander("📐 The maths (optional)"):
         "A pixel with $\\hat{x}_i = 0$ and $g_i > 0$ is an **active constraint**: "
         "the data would pull it negative, and the rule holds it at zero (a *void*)."
     )
+    st.markdown("**Light at depth (illustrative).** Fluence is attenuated with depth $d$:")
+    st.latex(r"\Phi(d) = e^{-\mu_{\mathrm{eff}}\, d}")
     st.markdown("**Oxygen saturation** from two wavelengths:")
     st.latex(r"\mathrm{SO}_2 = \frac{[\mathrm{HbO_2}]}{[\mathrm{HbO_2}]+[\mathrm{Hb}]}")
 
@@ -86,7 +110,8 @@ with st.expander("Glossary of the terms on this page"):
 - **NNLS (non-negative least squares):** a model-based reconstruction that finds the best fit *while forbidding negative values*.
 - **Transducer arc:** how much of a circle around the body the detectors cover. A smaller arc means a "limited view", so some directions are never recorded.
 - **Active elements:** the number of detectors. Fewer detectors means less data.
-- **Noise (%):** random error added to the signals, as a percentage of their typical size.
+- **Noise (%):** random error added to the signals, as a percentage of the typical size of the surface (depth 0) signal.
+- **Imaging depth / μ_eff:** how far the imaged plane sits below the surface and how quickly light fades. Deeper means a weaker signal against the same noise (illustrative model).
 - **Core-to-rim contrast:** how different the tumour core's absorption is from the rim. Low contrast makes the core harder to see.
 - **Core:** the central region of the simulated tumour. Your ROI.
 - **Active constraint:** a pixel held at exactly 0 because the non-negativity rule is pushing on it.
@@ -101,44 +126,51 @@ with st.expander("🔎 How to read the four numbers and three images"):
 - **Total Tumor Voids:** void pixels anywhere in the tumour region.
 - **Array Condition (κ):** higher means a less stable setup.
 - **KKT Violations:** should be 0 if the solver converged.
-- **Ground truth:** the true simulated absorption map.
+- **Ground truth:** the simulated absorption map (scaled by light at this depth).
 - **BP:** the simple reconstruction. Look for negative or noisy regions.
 - **NNLS:** the non-negative reconstruction. Black pixels are voids.
 
 **Try this:** set elements to 6 and arc to 90°, then slowly increase them.
-Watch the void count and κ change.
+Watch the void count and κ change. Then raise the depth and watch voids grow as the signal weakens.
 """)
 
-st.caption("Educational simulation on a small 16×16 grid. Not validated on real MSOT data. Not for clinical use.")
+st.caption("Educational simulation on a small 16×16 grid. Not validated on real MSOT data. Not for clinical use. Depth/fluence is an illustrative assumption.")
 
-# Sidebar Controls
+# ---------------- Sidebar controls ----------------
 st.sidebar.header("Transducer & Physics Parameters")
 arc_deg = st.sidebar.slider("Transducer Arc Coverage (degrees)", min_value=90, max_value=360, value=270, step=15)
 n_sensors = st.sidebar.select_slider("Active Elements", options=[6, 8, 16, 24, 32, 48, 64], value=16)
 noise_pct = st.sidebar.slider("Acoustic Noise (%)", min_value=0, max_value=30, value=10, step=1)
 contrast = st.sidebar.slider("Core-to-Rim Contrast", min_value=0.01, max_value=0.50, value=0.02, step=0.01)
 
-# Generate Phantom & Operator
+# ---------------- Phantom & operator ----------------
 m = 16; m2 = m * m
 labels = starter.basis_labels(96, m)
 p0, _, tumor_mask, core_mask = starter.phantom(96, contrast=contrast)
-x_true = np.array([p0[labels == k].mean(axis=0) for k in range(m2)])[:, 0]
+x_ref = np.array([p0[labels == k].mean(axis=0) for k in range(m2)])[:, 0]   # surface absorption
 tumor_mask, core_mask, _ = starter.truth_on_basis(m)
+tumor_mask = np.asarray(tumor_mask).astype(bool).ravel()
+core_mask = np.asarray(core_mask).astype(bool).ravel()
+
+x_true = x_ref * fluence   # attenuated signal at this depth
 
 array = generate_sensor_geometry(geometry_type='arc', arc_deg=arc_deg, n_sensors=n_sensors)
 A, _ = build_forward_operator(array, grid_size=m)
 
-# Single-pulse Reconstruction
+# ---------------- Single-pulse reconstruction ----------------
+y_ref = A @ x_ref
+sigma = (noise_pct / 100.0) * np.std(y_ref)   # fixed noise, set at the surface
 y_clean = A @ x_true
-noise = (noise_pct / 100.0) * np.std(y_clean) * np.random.default_rng(0).standard_normal(len(y_clean))
-tumor_mask = np.asarray(tumor_mask).astype(bool).ravel()
-core_mask = np.asarray(core_mask).astype(bool).ravel()
+noise = sigma * np.random.default_rng(0).standard_normal(len(y_clean))
 y_meas = apply_receiver_chain(y_clean + noise, analog_gain_db=20.0, adc_bits=14)
 
 x_nnls, R, QtY = reconstruct(A, y_meas, method='nnls')
 x_bp, _, _ = reconstruct(A, y_meas, method='bp')
 rep = kkt_diagnostic_report(R, QtY, x_nnls, masks={'core': core_mask, 'tumor': tumor_mask})
 
+snr = np.linalg.norm(y_clean) / (sigma * np.sqrt(len(y_clean)) + 1e-12)
+
+# ---------------- Tissue layers ----------------
 st.subheader("🧬 Light and tissue (click a layer)")
 
 layers = {
@@ -172,14 +204,15 @@ if picked:
 else:
     st.caption("Click a layer to read about it.")
 
-# Display Metrics
+# ---------------- Metrics ----------------
 col1, col2, col3, col4 = st.columns(4)
 col1.metric("Active Core Voids", f"{rep['core_zero_active']} / {core_mask.sum()}")
 col2.metric("Total Tumor Voids", f"{rep['tumor_zero']}")
 col3.metric("Array Condition (κ)", f"{np.linalg.cond(R):.1f}")
 col4.metric("KKT Violations", f"{rep['n_violations']}")
+st.caption(f"Approximate SNR at this depth: {snr:.1f} (signal RMS ÷ noise σ, relative units)")
 
-# Plot Static Comparison
+# ---------------- Static comparison ----------------
 fig, ax = plt.subplots(1, 3, figsize=(14, 4))
 ax[0].imshow(x_true.reshape(m, m).T, origin='lower', cmap='inferno')
 ax[0].contour(core_mask.reshape(m, m).T, levels=[0.5], colors='cyan')
@@ -194,26 +227,27 @@ ax[2].contour(core_mask.reshape(m, m).T, levels=[0.5], colors='cyan')
 ax[2].set_title("Non-Negative Model-Based (NNLS)")
 st.pyplot(fig)
 
-# Temporal Flicker Video Generator
+# ---------------- Temporal flicker ----------------
 st.subheader("🎥 Temporal Pulse-Train Flicker")
 if st.button("Simulate 20-Pulse Video"):
     with st.spinner("Simulating consecutive laser pulses..."):
         frames = []
         for s in range(20):
-            n_s = (noise_pct / 100.0) * np.std(y_clean) * np.random.default_rng(s).standard_normal(len(y_clean))
-            rec, _, _ = reconstruct(A, y_clean + n_s, method='nnls')
+            n_s = sigma * np.random.default_rng(s).standard_normal(len(y_clean))
+            y_s = apply_receiver_chain(y_clean + n_s, analog_gain_db=20.0, adc_bits=14)
+            rec, _, _ = reconstruct(A, y_s, method='nnls')
             frames.append((rec <= 1e-6).reshape(m, m).T)
-        
+
         gif_fig, gif_ax = plt.subplots(figsize=(5, 5))
         im = gif_ax.imshow(frames[0], origin='lower', cmap='binary', vmin=0, vmax=1)
         gif_ax.contour(core_mask.reshape(m, m).T, levels=[0.5], colors='cyan')
         gif_ax.axis('off')
-        
+
         def upd(i):
             im.set_data(frames[i])
             gif_ax.set_title(f"Active Zeros (Laser Pulse {i+1}/20)")
             return [im]
-        
+
         anim = FuncAnimation(gif_fig, upd, frames=20, interval=250)
         anim.save("flicker.gif", writer=PillowWriter(fps=4))
         st.image("flicker.gif", caption="Temporal Void Flicker Across Laser Pulses")
