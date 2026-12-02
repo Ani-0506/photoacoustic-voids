@@ -74,6 +74,22 @@ If a pixel is forced to 0 at one wavelength, the ratio can be wrong
 or undefined, which can bias the oxygenation estimate.
 """)
 
+with st.expander("📐 The maths (optional)"):
+    st.markdown("**Forward model.** Detectors record signals y from absorption x:")
+    st.latex(r"y = A\,x + n")
+    st.markdown("**Non-negative least squares (NNLS).** Absorption cannot be negative:")
+    st.latex(r"\hat{x} = \arg\min_{x \ge 0}\ \tfrac12\,\lVert A x - y\rVert_2^2")
+    st.markdown("**KKT conditions.** With gradient $g = A^\\top (A\\hat{x} - y)$, a solution is optimal when:")
+    st.latex(r"\hat{x}_i \ge 0,\qquad g_i \ge 0,\qquad \hat{x}_i\, g_i = 0")
+    st.markdown(
+        "A pixel with $\\hat{x}_i = 0$ and $g_i > 0$ is an **active constraint**: "
+        "the data would pull it negative, and the rule holds it at zero (a *void*)."
+    )
+    st.markdown("**Light at depth (illustrative).** Fluence is attenuated with depth $d$:")
+    st.latex(r"\Phi(d) = e^{-\mu_{\mathrm{eff}}\, d}")
+    st.markdown("**Oxygen saturation** from two wavelengths:")
+    st.latex(r"\mathrm{SO}_2 = \frac{[\mathrm{HbO_2}]}{[\mathrm{HbO_2}]+[\mathrm{Hb}]}")
+
 with st.expander("Glossary of the terms on this page"):
     st.markdown("""
 - **Back-projection (BP):** a simple, fast reconstruction. It can give negative values and a noisy, streaky image.
