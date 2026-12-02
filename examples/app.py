@@ -74,7 +74,7 @@ If a pixel is forced to 0 at one wavelength, the ratio can be wrong
 or undefined, which can bias the oxygenation estimate.
 """)
 
-with st.expander("📐 The maths (optional)"):
+with st.expander(" The maths behind it all ✨"):
     st.markdown("**Forward model.** Detectors record signals y from absorption x:")
     st.latex(r"y = A\,x + n")
     st.markdown("**Non-negative least squares (NNLS).** Absorption cannot be negative:")
