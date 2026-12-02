@@ -14,6 +14,27 @@ from pavoids.receiver import apply_receiver_chain
 import kwave_voids_starter as starter
 
 st.set_page_config(page_title="PA-Voids Explorer", layout="wide")
+import plotly.graph_objects as go
+
+depth = st.sidebar.slider("Tissue depth view (%)", 0, 100, 20, 5)
+
+def blend(c1, c2, t):
+    return tuple(int(a + (b - a) * t) for a, b in zip(c1, c2))
+
+top, bottom = (60, 20, 30), (8, 8, 20)
+c = blend(top, bottom, depth / 100)
+st.markdown(
+    f"""
+    <style>
+    .stApp {{
+        background: linear-gradient(180deg,
+            rgb({top[0]},{top[1]},{top[2]}) 0%,
+            rgb({c[0]},{c[1]},{c[2]}) 100%);
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 st.title("Photoacoustic Non-Negativity Void Explorer :D")
 st.markdown("Explore how **limited-view geometry**, **sensor sparsity**, and **receiver noise** induce active-constraint void pixels in MSOT.")
 with st.expander("heyy, you're new here? let's start with the basics", expanded=False):
@@ -44,6 +65,20 @@ SO₂ is calculated from a *ratio* of absorption at different wavelengths.
 If a pixel is forced to 0 at one wavelength, the ratio can be wrong
 or undefined, which can bias the oxygenation estimate.
 """)
+
+with st.expander("📐 The maths (optional)"):
+    st.markdown("**Forward model.** Detectors record signals y from absorption x:")
+    st.latex(r"y = A\,x + n")
+    st.markdown("**Non-negative least squares (NNLS).** Absorption cannot be negative:")
+    st.latex(r"\hat{x} = \arg\min_{x \ge 0}\ \tfrac12\,\lVert A x - y\rVert_2^2")
+    st.markdown("**KKT conditions.** With gradient $g = A^\\top (A\\hat{x} - y)$, a solution is optimal when:")
+    st.latex(r"\hat{x}_i \ge 0,\qquad g_i \ge 0,\qquad \hat{x}_i\, g_i = 0")
+    st.markdown(
+        "A pixel with $\\hat{x}_i = 0$ and $g_i > 0$ is an **active constraint**: "
+        "the data would pull it negative, and the rule holds it at zero (a *void*)."
+    )
+    st.markdown("**Oxygen saturation** from two wavelengths:")
+    st.latex(r"\mathrm{SO}_2 = \frac{[\mathrm{HbO_2}]}{[\mathrm{HbO_2}]+[\mathrm{Hb}]}")
 
 with st.expander("Glossary of the terms on this page"):
     st.markdown("""
@@ -95,12 +130,47 @@ A, _ = build_forward_operator(array, grid_size=m)
 
 # Single-pulse Reconstruction
 y_clean = A @ x_true
-noise = (noise_pct / 100.0) * np.std(y_clean) * np.random.randn(len(y_clean))
+noise = (noise_pct / 100.0) * np.std(y_clean) * np.random.default_rng(0).standard_normal(len(y_clean))
+tumor_mask = np.asarray(tumor_mask).astype(bool).ravel()
+core_mask = np.asarray(core_mask).astype(bool).ravel()
 y_meas = apply_receiver_chain(y_clean + noise, analog_gain_db=20.0, adc_bits=14)
 
 x_nnls, R, QtY = reconstruct(A, y_meas, method='nnls')
 x_bp, _, _ = reconstruct(A, y_meas, method='bp')
 rep = kkt_diagnostic_report(R, QtY, x_nnls, masks={'core': core_mask, 'tumor': tumor_mask})
+
+st.subheader("🧬 Light and tissue (click a layer)")
+
+layers = {
+    "Skin / superficial": ("Light first meets pigment and small vessels here. Illustrative only.", "#d98c8c"),
+    "Healthy tissue": ("Moderate absorption and scattering. Fluence falls with depth.", "#c0605a"),
+    "Tumor rim": ("Often well perfused, so more oxygenated blood and stronger signal.", "#e08a3c"),
+    "Tumor core": ("Often low in oxygen. Low contrast here makes zero-valued voids more likely in the simulation.", "#5a2a6e"),
+}
+names = list(layers)
+
+fig_t = go.Figure(go.Bar(
+    x=[1] * len(names), y=names, orientation="h",
+    marker_color=[layers[n][1] for n in names],
+    hovertext=[layers[n][0] for n in names], hoverinfo="text",
+))
+fig_t.update_layout(
+    height=260, showlegend=False,
+    xaxis=dict(visible=False),
+    yaxis=dict(autorange="reversed"),
+    margin=dict(l=0, r=0, t=10, b=0),
+    annotations=[dict(x=0.5, y=-0.15, xref="paper", yref="paper",
+                      text="↓ Laser pulse enters from the top ↓", showarrow=False)],
+)
+event = st.plotly_chart(fig_t, on_select="rerun", selection_mode="points",
+                        use_container_width=True, key="tissue")
+
+picked = event.selection.points if event and event.selection else []
+if picked:
+    name = picked[0]["y"]
+    st.info(f"**{name}.** {layers[name][0]}")
+else:
+    st.caption("Click a layer to read about it.")
 
 # Display Metrics
 col1, col2, col3, col4 = st.columns(4)
