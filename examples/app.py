@@ -41,20 +41,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap');
-    html, body, .stApp, [class*="css"], .stMarkdown, p, li, label, h1, h2, h3, h4, button {
-        font-family: 'STIX Two Text', 'Times New Roman', serif !important;
-    }
-    h1 { font-weight: 600; letter-spacing: 0.2px; }
-    [data-testid="stMetricValue"] { font-family: 'STIX Two Text', serif !important; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
 # ---------------- Intro ----------------
 st.title("Photoacoustic Non-Negativity Void Explorer :D")
 st.markdown("Explore how **limited-view geometry**, **sensor sparsity**, and **receiver noise** induce active-constraint void pixels in MSOT.")
@@ -87,22 +73,6 @@ SO₂ is calculated from a *ratio* of absorption at different wavelengths.
 If a pixel is forced to 0 at one wavelength, the ratio can be wrong
 or undefined, which can bias the oxygenation estimate.
 """)
-
-with st.expander("📐 The maths (optional)"):
-    st.markdown("**Forward model.** Detectors record signals y from absorption x:")
-    st.latex(r"y = A\,x + n")
-    st.markdown("**Non-negative least squares (NNLS).** Absorption cannot be negative:")
-    st.latex(r"\hat{x} = \arg\min_{x \ge 0}\ \tfrac12\,\lVert A x - y\rVert_2^2")
-    st.markdown("**KKT conditions.** With gradient $g = A^\\top (A\\hat{x} - y)$, a solution is optimal when:")
-    st.latex(r"\hat{x}_i \ge 0,\qquad g_i \ge 0,\qquad \hat{x}_i\, g_i = 0")
-    st.markdown(
-        "A pixel with $\\hat{x}_i = 0$ and $g_i > 0$ is an **active constraint**: "
-        "the data would pull it negative, and the rule holds it at zero (a *void*)."
-    )
-    st.markdown("**Light at depth (illustrative).** Fluence is attenuated with depth $d$:")
-    st.latex(r"\Phi(d) = e^{-\mu_{\mathrm{eff}}\, d}")
-    st.markdown("**Oxygen saturation** from two wavelengths:")
-    st.latex(r"\mathrm{SO}_2 = \frac{[\mathrm{HbO_2}]}{[\mathrm{HbO_2}]+[\mathrm{Hb}]}")
 
 with st.expander("Glossary of the terms on this page"):
     st.markdown("""
